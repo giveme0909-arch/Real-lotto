@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>로또 2게임 생성기</title>
+<style>
+body { font-family:-apple-system,BlinkMacSystemFont; padding:20px; }
+h1 { font-size:22px; }
+input { width:44px; margin:3px; text-align:center; font-size:16px; }
+button { width:100%; padding:14px; font-size:17px; margin-top:20px; }
+.box { background:#f3f3f3; padding:15px; border-radius:10px; margin-top:15px; }
+</style>
+</head>
+<body>
+
+<h1>🎯 로또 2게임 (주간 운 로직)</h1>
+
+<p>전주 당첨번호 입력</p>
+<div>
+  <input type="number" min="1" max="45">
+  <input type="number" min="1" max="45">
+  <input type="number" min="1" max="45">
+  <input type="number" min="1" max="45">
+  <input type="number" min="1" max="45">
+  <input type="number" min="1" max="45">
+</div>
+
+<button onclick="generate()">2게임 생성</button>
+
+<div class="box">
+  <h3>🎮 GAME 1 (합리 우선)</h3>
+  <p id="game1"></p>
+</div>
+
+<div class="box">
+  <h3>🎮 GAME 2 (운 강화)</h3>
+  <p id="game2"></p>
+</div>
+
+<script>
+// --------------------
+// 주간 변화형 사주 가중치
+// --------------------
+function weeklyWeight(n, prev, power){
+  let w = 1;
+
+  // 기본 사주 성향 (고정 뿌리)
+  if ([9,18,27,36,45].includes(n)) w += 1.2 * power;
+  if (n >= 20 && n <= 40) w += 0.8 * power;
+  if (n % 2 === 1) w += 0.4 * power;
+
+  // 전주 번호와 거리 (주간 흐름)
+  prev.forEach(p => {
+    const d = Math.abs(n - p);
+    if (d >= 5 && d <= 15) w += 0.3;
+    if (d <= 2) w -= 0.4;
+  });
+
+  // 주간 랜덤 변조 (방향성만)
+  w += (Math.random() - 0.5) * 0.6;
+
+  return Math.max(0.3, w);
+}
+
+function weightedPick(pool, count, prev, power){
+  let bag = [];
+  pool.forEach(n => {
+    let w = Math.round(weeklyWeight(n, prev, power) * 4);
+    for(let i=0;i<w;i++) bag.push(n);
+  });
+  return [...new Set(bag.sort(()=>Math.random()-0.5))].slice(0,count);
+}
+
+function shuffle(arr){ return arr.sort(()=>Math.random()-0.5); }
+
+// --------------------
+// 게임 생성
+// --------------------
+function makeGame(prev, mode){
+  const all = Array.from({length:45},(_,i)=>i+1);
+  const nonPrev = all.filter(n => !prev.includes(n));
+
+  let r = Math.random();
+  let includeCount = 0;
+
+  // GAME 성격
+  if(mode === 1){
+    includeCount = r < 0.7 ? 0 : 1;
+  }else{
+    if(r < 0.4) includeCount = 0;
+    else if(r < 0.85) includeCount = 1;
+    else includeCount = 2;
+  }
+
+  const power = mode === 1 ? 0.6 : 1.2;
+
+  // 전주 번호도 사주+주간 가중치로 선별
+  let prevSorted = [...prev].sort(
+    (a,b)=>weeklyWeight(b,prev,power)-weeklyWeight(a,prev,power)
+  );
+  let included = prevSorted.slice(0, includeCount);
+
+  let rest = weightedPick(nonPrev, 6 - included.length, prev, power);
+  return shuffle([...included, ...rest]).sort((a,b)=>a-b);
+}
+
+function generate(){
+  const inputs = document.querySelectorAll("input");
+  const prev = Array.from(inputs).map(i=>Number(i.value)).filter(n=>n>=1 && n<=45);
+
+  if(prev.length !== 6){
+    alert("전주 번호 6개를 모두 입력하세요");
+    return;
+  }
+
+  document.getElementById("game1").innerText = makeGame(prev,1).join(" , ");
+  document.getElementById("game2").innerText = makeGame(prev,2).join(" , ");
+}
+</script>
+
+</body>
+</html>
